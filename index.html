@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Music Player</title>
+
+<style>
+
+body{
+margin:0;
+font-family:sans-serif;
+background:#121212;
+color:white;
+}
+
+header{
+padding:15px;
+text-align:center;
+font-size:22px;
+}
+
+.song{
+padding:15px;
+border-bottom:1px solid #333;
+}
+
+.player{
+display:none;
+background:#155e63;
+height:100vh;
+text-align:center;
+padding-top:40px;
+}
+
+.album{
+width:80%;
+max-width:300px;
+border-radius:20px;
+}
+
+.controls{
+margin-top:30px;
+display:flex;
+justify-content:center;
+gap:25px;
+}
+
+button{
+background:none;
+border:none;
+color:white;
+font-size:28px;
+}
+
+.progress{
+width:80%;
+margin-top:20px;
+}
+
+.time{
+display:flex;
+justify-content:space-between;
+width:80%;
+margin:auto;
+font-size:12px;
+}
+
+.settings{
+position:fixed;
+right:0;
+top:0;
+width:260px;
+height:100%;
+background:black;
+padding:20px;
+display:none;
+overflow:auto;
+}
+
+iframe{
+width:100%;
+height:200px;
+margin-top:10px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<header>
+
+Music Player
+
+<button onclick="toggleSettings()" style="float:right">⚙</button>
+
+</header>
+
+<div id="songList"></div>
+
+<div class="player" id="player">
+
+<button onclick="closePlayer()">⬇</button>
+
+<br><br>
+
+<img id="album" class="album">
+
+<h2 id="title">曲なし</h2>
+
+<input type="range" id="progress" class="progress">
+
+<div class="time">
+
+<span id="currentTime">0:00</span>
+<span id="duration">0:00</span>
+
+</div>
+
+<div class="controls">
+
+<button onclick="toggleShuffle()">🔀</button>
+
+<button onclick="prev()">⏮</button>
+
+<button id="playBtn" onclick="togglePlay()">▶</button>
+
+<button onclick="next()">⏭</button>
+
+<button id="repeatBtn" onclick="toggleRepeat()">🔁</button>
+
+</div>
+
+<audio id="audio"></audio>
+
+<div id="ytBox"></div>
+
+</div>
+
+<div class="settings" id="settings">
+
+<h3>設定</h3>
+
+曲追加
+<input type="file" id="uploadMusic" multiple accept="audio/*,video/mp4">
+
+<br><br>
+
+アルバム写真
+<input type="file" id="uploadImage">
+
+<h4>曲削除（押しても反応ないよ）</h4>
+
+<div id="deleteList"></div>
+
+<button onclick="toggleSettings()">閉じる</button>
+
+</div>
+
+<script>
+
+let songs=[]
+let current=0
+let shuffle=false
+let repeatMode=0
+
+const audio=document.getElementById("audio")
+const list=document.getElementById("songList")
+
+function toggleSettings(){
+
+let s=document.getElementById("settings")
+
+s.style.display=s.style.display=="block"?"none":"block"
+
+}
+
+document.getElementById("uploadMusic").addEventListener("change",e=>{
+
+for(let f of e.target.files){
+
+let name=f.name.replace(/\.[^/.]+$/,"")
+
+songs.push({
+name:name,
+url:URL.createObjectURL(f),
+img:null
+})
+
+}
+
+renderSongs()
+renderDelete()
+
+})
+
+document.getElementById("uploadImage").addEventListener("change",e=>{
+
+if(!songs[current])return
+
+songs[current].img=URL.createObjectURL(e.target.files[0])
+
+document.getElementById("album").src=songs[current].img
+
+})
+
+function renderSongs(){
+
+list.innerHTML=""
+
+songs.forEach((s,i)=>{
+
+let div=document.createElement("div")
+
+div.className="song"
+
+div.innerText=s.name
+
+div.onclick=()=>{
+
+current=i
+
+openPlayer()
+
+playSong()
+
+}
+
+list.appendChild(div)
+
+})
+
+}
+
+function renderDelete(){
+
+let box=document.getElementById("deleteList")
+
+box.innerHTML=""
+
+songs.forEach((s,i)=>{
+
+let div=document.createElement("div")
+
+div.innerHTML=`
+${s.name}
+<button onclick="deleteSong(${i})">削除</button>
+`
+
+box.appendChild(div)
+
+})
+
+}
+
+function deleteSong(i){
+
+songs.splice(i,1)
+
+renderSongs()
+renderDelete()
+
+}
+
+function openPlayer(){
+
+document.getElementById("player").style.display="block"
+
+}
+
+function closePlayer(){
+
+document.getElementById("player").style.display="none"
+
+}
+
+function playSong(){
+
+let s=songs[current]
+
+audio.src=s.url
+
+audio.play()
+
+document.getElementById("title").innerText=s.name
+
+if(s.img){
+
+document.getElementById("album").src=s.img
+
+}
+
+}
+
+function togglePlay(){
+
+let btn=document.getElementById("playBtn")
+
+if(audio.paused){
+
+audio.play()
+
+btn.innerText="⏸"
+
+}else{
+
+audio.pause()
+
+btn.innerText="▶"
+
+}
+
+}
+
+function next(){
+
+if(shuffle){
+
+current=Math.floor(Math.random()*songs.length)
+
+}else{
+
+current++
+
+if(current>=songs.length){
+
+if(repeatMode==1) current=0
+else return
+
+}
+
+}
+
+playSong()
+
+}
+
+function prev(){
+
+current--
+
+if(current<0) current=songs.length-1
+
+playSong()
+
+}
+
+function toggleShuffle(){
+
+shuffle=!shuffle
+
+}
+
+function toggleRepeat(){
+
+repeatMode++
+
+if(repeatMode>2) repeatMode=0
+
+let btn=document.getElementById("repeatBtn")
+
+if(repeatMode==0) btn.innerText="🔁"
+if(repeatMode==1) btn.innerText="🔁"
+if(repeatMode==2) btn.innerText="🔂"
+
+}
+
+audio.ontimeupdate=()=>{
+
+let progress=document.getElementById("progress")
+
+if(audio.duration){
+
+progress.value=(audio.currentTime/audio.duration)*100
+
+document.getElementById("currentTime").innerText=formatTime(audio.currentTime)
+
+document.getElementById("duration").innerText=formatTime(audio.duration)
+
+}
+
+}
+
+progress.oninput=()=>{
+
+audio.currentTime=(progress.value/100)*audio.duration
+
+}
+
+audio.onended=()=>{
+
+if(repeatMode==2){
+
+playSong()
+
+}else{
+
+next()
+
+}
+
+}
+
+function formatTime(sec){
+
+if(!sec) return "0:00"
+
+let m=Math.floor(sec/60)
+
+let s=Math.floor(sec%60)
+
+if(s<10) s="0"+s
+
+return m+":"+s
+
+}
+
+function playYouTube(){
+
+let url=document.getElementById("ytLink").value
+
+let id=url.split("v=")[1]
+
+document.getElementById("ytBox").innerHTML=
+`<iframe src="https://www.youtube.com/embed/${id}" frameborder="0" allowfullscreen></iframe>`
+
+openPlayer()
+
+}
+
+</script>
+
+</body>
+</html>
